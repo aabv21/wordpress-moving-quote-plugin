@@ -66,7 +66,7 @@
       "type": "failure",
       "label": "Failed",
       "sublabel": "10 attempts used",
-      "tag": "stuck notice"
+      "tag": "email + notice"
     }
   ],
   "transitions": [
@@ -160,7 +160,7 @@
       "title": "Retries and recovery",
       "items": [
         "Every failed attempt counts: attempts + 1, then the delay 60 x 2^(n-1) s, capped at 6 h (about 8.5 h in all)",
-        "The 10th failure stops at Failed and raises the stuck-delivery notice",
+        "The 10th failure stops at Failed, emails the team once (reference and a Leads link only) and raises the stuck-delivery notice",
         "A row whose status can't be read counts as a failed attempt and is skipped, so the batch goes on",
         "Retry delivery sends a failed lead back to due with 0 attempts",
         "With delivery off, leads stay pending and nothing is sent"

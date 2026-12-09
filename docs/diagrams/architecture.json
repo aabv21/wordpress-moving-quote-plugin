@@ -8,7 +8,7 @@
     "quality_profile": "showcase",
     "viewBox": [
       1142,
-      480
+      540
     ]
   },
   "components": [
@@ -223,6 +223,20 @@
         120,
         64
       ]
+    },
+    {
+      "id": "mailpit",
+      "type": "external",
+      "label": "Mailpit",
+      "sublabel": "local inbox · :8025",
+      "pos": [
+        452,
+        440
+      ],
+      "size": [
+        120,
+        64
+      ]
     }
   ],
   "connections": [
@@ -363,6 +377,24 @@
       "fromSide": "bottom",
       "toSide": "top",
       "variant": "dashed"
+    },
+    {
+      "id": "failed-alert",
+      "from": "cron",
+      "to": "mailpit",
+      "label": "Failed email (wp_mail)",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "variant": "dashed"
+    },
+    {
+      "id": "test-lead",
+      "from": "settings",
+      "to": "lead-intake",
+      "label": "Send test lead (signed)",
+      "variant": "dashed",
+      "fromSide": "top",
+      "toSide": "left"
     }
   ],
   "cards": [
