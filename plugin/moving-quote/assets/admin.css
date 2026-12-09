@@ -112,6 +112,14 @@
   margin: 0;
 }
 
+/* A date's label stays beside its input when the row wraps. */
+.moving-quote-leads__date {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+
 /* Core's narrow-screen rules make the search box full width; stack the filters so neither overflows. */
 @media (max-width: 782px) {
   .moving-quote-leads__filters {
@@ -123,8 +131,7 @@
     max-width: 100%;
   }
 
-  .moving-quote-leads__dates input[type="date"] {
-    flex: 1 1 8rem;
+  .moving-quote-leads__date input[type="date"] {
     min-width: 0;
   }
 }

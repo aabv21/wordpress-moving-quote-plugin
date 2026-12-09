@@ -622,11 +622,15 @@ msgid "No leads match these filters."
 msgstr "Ninguna solicitud coincide con estos filtros."
 
 msgid "Move date from"
-msgstr "Fecha de mudanza desde"
+msgstr "Fecha de la mudanza: desde"
 
 msgctxt "leads filter: the end of the move-date range"
 msgid "to"
 msgstr "hasta"
+
+msgctxt "leads filter: screen-reader prefix of the end date label"
+msgid "Move date"
+msgstr "Fecha de la mudanza"
 
 msgctxt "button: apply the move-date range"
 msgid "Filter"

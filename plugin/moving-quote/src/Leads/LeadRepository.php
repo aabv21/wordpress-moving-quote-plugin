@@ -381,7 +381,7 @@ final class LeadRepository {
 	}
 
 	/**
-	 * Leads with `id > $after_id`, ascending by id: the CSV export's cursor. Unlike `page()`'s
+	 * Leads matching `$filter` (its sort is ignored) with `id > $after_id`, ascending by id: the CSV export's cursor. Unlike `page()`'s
 	 * `created_at` order, an id cursor never re-reads or skips a row added mid-export.
 	 *
 	 * `records` can be shorter than `raw_count` when unparseable rows were skipped. Callers loop on
@@ -390,33 +390,16 @@ final class LeadRepository {
 	 *
 	 * @return array{records: list<LeadRecord>, raw_count: int, last_raw_id: int}
 	 */
-	public function chunk_after( ?LeadStatus $status, int $after_id, int $limit ): array {
+	public function chunk_after( LeadFilter $filter, int $after_id, int $limit ): array {
 		global $wpdb;
 
-		if ( null === $status ) {
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- %i interpolates the table name inside prepare() itself.
-			$rows = $wpdb->get_results(
-				$wpdb->prepare(
-					'SELECT * FROM %i WHERE id > %d ORDER BY id ASC LIMIT %d',
-					$this->table(),
-					$after_id,
-					$limit
-				),
-				ARRAY_A
-			);
-		} else {
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- %i interpolates the table name inside prepare() itself.
-			$rows = $wpdb->get_results(
-				$wpdb->prepare(
-					'SELECT * FROM %i WHERE id > %d AND status = %s ORDER BY id ASC LIMIT %d',
-					$this->table(),
-					$after_id,
-					$status->value,
-					$limit
-				),
-				ARRAY_A
-			);
-		}
+		$where = $filter->where( $wpdb->esc_like( ... ) );
+		$sql   = '' === $where['sql'] ? ' WHERE id > %d' : $where['sql'] . ' AND id > %d';
+		$args  = [ $this->table(), ...$where['args'], $after_id, $limit ];
+
+		// phpcs:disable WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders -- %i is the table; LeadFilter's WHERE holds only %s placeholders.
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i' . $sql . ' ORDER BY id ASC LIMIT %d', $args ), ARRAY_A );
+		// phpcs:enable WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders
 
 		/** @var list<array<string, string|null>>|null $rows ARRAY_A always keys by column name */
 		$raw_rows = $rows ?? [];

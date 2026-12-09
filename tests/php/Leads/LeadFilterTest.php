@@ -126,4 +126,22 @@ final class LeadFilterTest extends TestCase {
 		);
 		self::assertSame( [ 'orderby' => 'received', 'order' => 'asc' ], LeadFilter::from_query( [ 'orderby' => 'received', 'order' => 'asc' ] )->query_args() );
 	}
+
+	public function test_a_number_typed_with_the_country_code_also_matches_the_ten_digits_stored_without_it(): void {
+		$where = self::where( [ 's' => '+57 300 123 4567' ] );
+
+		self::assertCount( 5, $where['args'] );
+		self::assertSame( '%3001234567%', $where['args'][4] );
+		self::assertSame( '%573001234567%', $where['args'][3] );
+	}
+
+	public function test_a_bare_country_code_number_matches_its_ten_digits_once(): void {
+		$where = self::where( [ 's' => '573001234567' ] );
+
+		self::assertSame( [ '%573001234567%', '%573001234567%', '%573001234567%', '%3001234567%' ], $where['args'] );
+	}
+
+	public function test_a_ten_digit_number_adds_no_variant(): void {
+		self::assertCount( 3, self::where( [ 's' => '3001234567' ] )['args'] );
+	}
 }

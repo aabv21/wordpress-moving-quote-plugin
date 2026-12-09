@@ -18,6 +18,9 @@ final class LeadsListTable extends WP_List_Table {
 
 	private readonly LeadRepository $repository;
 
+	/** @var array<string, int>|null The per-status counts of the current search and dates, read once per load. */
+	private ?array $counts = null;
+
 	public function __construct() {
 		parent::__construct(
 			[
@@ -86,9 +89,9 @@ final class LeadsListTable extends WP_List_Table {
 	 */
 	protected function get_views(): array {
 		$filter  = self::current_filter();
-		$counts  = $this->repository->count_by_status( $filter );
+		$counts  = $this->counts( $filter );
 		$current = $filter->status;
-		$base    = add_query_arg( $filter->query_args(), admin_url( 'admin.php?page=' . Menu::SLUG ) );
+		$base    = add_query_arg( urlencode_deep( $filter->query_args() ), admin_url( 'admin.php?page=' . Menu::SLUG ) );
 
 		$views        = [];
 		$views['all'] = self::view_link( $base, null === $current, _x( 'All', 'leads list view', 'moving-quote' ), $counts['all'] ?? 0 );
@@ -98,6 +101,13 @@ final class LeadsListTable extends WP_List_Table {
 		}
 
 		return $views;
+	}
+
+	/** @return array<string, int> */
+	private function counts( LeadFilter $filter ): array {
+		$this->counts ??= $this->repository->count_by_status( $filter );
+
+		return $this->counts;
 	}
 
 	private static function view_link( string $url, bool $is_current, string $label, int $count ): string {
@@ -113,7 +123,7 @@ final class LeadsListTable extends WP_List_Table {
 	public function prepare_items(): void {
 		$filter = self::current_filter();
 
-		$counts      = $this->repository->count_by_status( $filter );
+		$counts      = $this->counts( $filter );
 		$total       = $counts[ null === $filter->status ? 'all' : $filter->status->value ] ?? 0;
 		$this->items = $this->repository->page( $filter, self::current_page(), self::PER_PAGE );
 

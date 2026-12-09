@@ -122,8 +122,7 @@ final class LeadFilter {
 				$args[]  = '%' . $esc_like( $this->search ) . '%';
 			}
 
-			$digits = self::phone_digits( $this->search );
-			if ( null !== $digits && $digits !== $this->search ) {
+			foreach ( self::phone_variants( $this->search ) as $digits ) {
 				$likes[] = 'phone LIKE %s';
 				$args[]  = '%' . $esc_like( $digits ) . '%';
 			}
@@ -190,11 +189,25 @@ final class LeadFilter {
 		return false !== $date && $date->format( 'Y-m-d' ) === $value ? $value : null;
 	}
 
-	/** The term as stored phone digits ("+57 300 123" gives "57300123"), when it is one (3+ digits). */
-	private static function phone_digits( string $term ): ?string {
+	/**
+	 * The term as stored phone digits ("+57 300 123" gives "57300123"), when it is one (3+ digits)
+	 * and differs from the raw term. A full Colombian number typed with its country code (57 and
+	 * ten digits) also gives the ten digits, since a customer may have typed it without the code.
+	 *
+	 * @return list<string>
+	 */
+	private static function phone_variants( string $term ): array {
 		$digits = preg_replace( '/[\s().+-]/', '', $term );
+		if ( ! is_string( $digits ) || 1 !== preg_match( '/^\d{3,}$/D', $digits ) ) {
+			return [];
+		}
 
-		return is_string( $digits ) && 1 === preg_match( '/^\d{3,}$/D', $digits ) ? $digits : null;
+		$variants = $digits === $term ? [] : [ $digits ];
+		if ( 1 === preg_match( '/^57(\d{10})$/D', $digits, $matches ) ) {
+			$variants[] = $matches[1];
+		}
+
+		return $variants;
 	}
 
 	/**
