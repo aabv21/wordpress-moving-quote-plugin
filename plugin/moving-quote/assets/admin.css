@@ -89,6 +89,8 @@
 }
 
 .moving-quote-leads__filters {
+  /* Core floats the status views left; a flex form would squeeze in beside them. */
+  clear: both;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -108,4 +110,21 @@
 .moving-quote-leads__filters .search-box {
   float: none;
   margin: 0;
+}
+
+/* Core's narrow-screen rules make the search box full width; stack the filters so neither overflows. */
+@media (max-width: 782px) {
+  .moving-quote-leads__filters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .moving-quote-leads__dates {
+    max-width: 100%;
+  }
+
+  .moving-quote-leads__dates input[type="date"] {
+    flex: 1 1 8rem;
+    min-width: 0;
+  }
 }

@@ -78,7 +78,7 @@ describe('admin: leads search, sorting and the move-date filter', () => {
     expect(await rowsFor(`&s=Bruno+${marker}`)).toEqual([ref(bruno)]);
     expect(await rowsFor(`&s=carla.${marker}%40example.com`)).toEqual([ref(carla)]);
     expect(await rowsFor('&s=5700000000101')).toEqual([ref(ana)]);
-    expect(await rowsFor('&s=%2B57+00000+00101')).toEqual([ref(ana)]);
+    expect(await rowsFor('&s=%2B57+00000+000101')).toEqual([ref(ana)]);
     expect(await rowsFor(`&s=${ref(ana).toLowerCase()}`)).toEqual([ref(ana)]);
     expect(await rowsFor(`&s=${ref(carla).slice(3)}`)).toEqual([ref(carla)]);
 
@@ -106,7 +106,7 @@ describe('admin: leads search, sorting and the move-date filter', () => {
 
     const html = await get(base);
     for (const column of ['received', 'move', 'estimate']) expect(html).toContain(`orderby=${column}`);
-    expect([...html.matchAll(/<th[^>]*class="[^"]*\bsort(?:ed|able)\b[^"]*"/g)]).toHaveLength(3);
+    expect([...html.matchAll(/<th[^>]*class=["'][^"']*\bsort(?:ed|able)\b/g)]).toHaveLength(6); // three columns, in the header and the footer
   });
 
   it('filters by move-date range, combined with the status and the search, and drops an invalid or backwards date', async () => {

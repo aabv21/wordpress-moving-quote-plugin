@@ -1,14 +1,14 @@
 # Copyright (C) Andrés Buelvas. This file is distributed under the MIT license.
 msgid ""
 msgstr ""
-"Project-Id-Version: Moving Quote 1.4.0\n"
+"Project-Id-Version: Moving Quote 1.5.0\n"
 "Report-Msgid-Bugs-To: https://github.com/aabv21/wordpress-moving-quote-plugin/issues\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-25T13:37:29+00:00\n"
+"POT-Creation-Date: 2026-12-09T18:19:52+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: moving-quote\n"
@@ -51,6 +51,9 @@ msgid "Delivery"
 msgstr ""
 
 msgid "Notes"
+msgstr ""
+
+msgid "No leads match these filters."
 msgstr ""
 
 msgctxt "leads list view"
@@ -118,6 +121,23 @@ msgid "Moving quotes"
 msgstr ""
 
 msgid "Export CSV"
+msgstr ""
+
+msgid "Move date from"
+msgstr ""
+
+msgctxt "leads filter: the end of the move-date range"
+msgid "to"
+msgstr ""
+
+msgctxt "button: apply the move-date range"
+msgid "Filter"
+msgstr ""
+
+msgid "Clear filters"
+msgstr ""
+
+msgid "Search leads"
 msgstr ""
 
 msgid "Last 7 days"
