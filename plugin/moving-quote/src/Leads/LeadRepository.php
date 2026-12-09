@@ -233,57 +233,45 @@ final class LeadRepository {
 	}
 
 	/**
-	 * Newest first (`created_at` DESC, then `id` DESC). `$page` is 1-based.
+	 * One page of leads matching `$filter`, in its sort order (newest first by default). `$page` is
+	 * 1-based.
 	 *
 	 * @return list<LeadRecord>
 	 */
-	public function page( ?LeadStatus $status, int $page, int $per_page ): array {
+	public function page( LeadFilter $filter, int $page, int $per_page ): array {
 		global $wpdb;
 
-		$offset = max( 0, $page - 1 ) * $per_page;
+		$where = $filter->where( $wpdb->esc_like( ... ) );
+		$args  = [ $this->table(), ...$where['args'], $per_page, max( 0, $page - 1 ) * $per_page ];
 
-		if ( null === $status ) {
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- %i interpolates the table name inside prepare() itself.
-			$rows = $wpdb->get_results(
-				$wpdb->prepare(
-					'SELECT * FROM %i ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d',
-					$this->table(),
-					$per_page,
-					$offset
-				),
-				ARRAY_A
-			);
-		} else {
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- %i interpolates the table name inside prepare() itself.
-			$rows = $wpdb->get_results(
-				$wpdb->prepare(
-					'SELECT * FROM %i WHERE status = %s ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d',
-					$this->table(),
-					$status->value,
-					$per_page,
-					$offset
-				),
-				ARRAY_A
-			);
-		}
+		// phpcs:disable WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders -- %i is the table; LeadFilter's WHERE holds only %s placeholders and its ORDER BY comes from a column allowlist.
+		$sql = $wpdb->prepare( 'SELECT * FROM %i' . $where['sql'] . $filter->order_by() . ' LIMIT %d OFFSET %d', $args );
 
 		/** @var list<array<string, string|null>>|null $rows ARRAY_A always keys by column name */
+		$rows = $wpdb->get_results( $sql, ARRAY_A );
+		// phpcs:enable WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders
+
 		return self::parseable_rows( $rows ?? [] );
 	}
 
 	/**
-	 * The count for every `LeadStatus` (zero included) plus `all`, from one `GROUP BY` query.
+	 * The count for every `LeadStatus` (zero included) plus `all`, from one `GROUP BY` query. With a
+	 * `$filter`, only the leads matching its search and dates count (its status is ignored), so the
+	 * status links show how many each would list.
 	 *
 	 * @return array<string, int>
 	 */
-	public function count_by_status(): array {
+	public function count_by_status( ?LeadFilter $filter = null ): array {
 		global $wpdb;
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- %i interpolates the table name inside prepare() itself.
+		$where = ( $filter?->without_status() ?? new LeadFilter() )->where( $wpdb->esc_like( ... ) );
+
+		// phpcs:disable WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders -- %i is the table; LeadFilter's WHERE holds only %s placeholders.
 		$rows = $wpdb->get_results(
-			$wpdb->prepare( 'SELECT status, COUNT(*) AS total FROM %i GROUP BY status', $this->table() ),
+			$wpdb->prepare( 'SELECT status, COUNT(*) AS total FROM %i' . $where['sql'] . ' GROUP BY status', [ $this->table(), ...$where['args'] ] ),
 			ARRAY_A
 		);
+		// phpcs:enable WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders
 
 		$counts = [ 'all' => 0 ];
 		foreach ( LeadStatus::cases() as $case ) {

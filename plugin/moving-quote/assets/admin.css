@@ -87,3 +87,25 @@
   max-width: 100%;
   margin-bottom: 0.5rem;
 }
+
+.moving-quote-leads__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin: 0.5rem 0;
+}
+
+.moving-quote-leads__dates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Core floats the search box right and gives it a bottom margin tuned for a table nav. */
+.moving-quote-leads__filters .search-box {
+  float: none;
+  margin: 0;
+}

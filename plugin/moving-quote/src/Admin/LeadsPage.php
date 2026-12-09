@@ -61,12 +61,51 @@ final class LeadsPage {
 			 * No wrapping <form method="get">: every row prints its own POST form, and HTML drops a
 			 * nested form's start tag, so the first row's status controls would fold into the wrapper
 			 * and never take effect. Cost: the "Current Page" box can't submit on Enter; every other
-			 * pagination control is a plain link.
+			 * pagination control is a plain link. The search and date filters get their own GET form
+			 * above the table, with no row forms inside it.
 			 */
 			?>
 			<?php $table->views(); ?>
+			<?php self::render_filters( $table ); ?>
 			<?php $table->display(); ?>
 		</div>
+		<?php
+	}
+
+	/**
+	 * Search and move-date range in one GET form that keeps the status and the sort. Submitting
+	 * drops `paged`, so a new filter starts on page one.
+	 */
+	private static function render_filters( LeadsListTable $table ): void {
+		$filter    = LeadsListTable::current_filter();
+		$sort_args = array_intersect_key(
+			$filter->query_args(),
+			[
+				'orderby' => 1,
+				'order'   => 1,
+			]
+		);
+		?>
+		<form method="get" class="moving-quote-leads__filters">
+			<input type="hidden" name="page" value="<?php echo esc_attr( Menu::SLUG ); ?>" />
+			<?php if ( null !== $filter->status ) : ?>
+				<input type="hidden" name="status" value="<?php echo esc_attr( $filter->status->value ); ?>" />
+			<?php endif; ?>
+			<?php foreach ( $sort_args as $name => $value ) : ?>
+				<input type="hidden" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( $value ); ?>" />
+			<?php endforeach; ?>
+			<div class="moving-quote-leads__dates">
+				<label for="moving-quote-move-from"><?php esc_html_e( 'Move date from', 'moving-quote' ); ?></label>
+				<input type="date" id="moving-quote-move-from" name="move_from" value="<?php echo esc_attr( $filter->date_from ?? '' ); ?>" />
+				<label for="moving-quote-move-to"><?php echo esc_html_x( 'to', 'leads filter: the end of the move-date range', 'moving-quote' ); ?></label>
+				<input type="date" id="moving-quote-move-to" name="move_to" value="<?php echo esc_attr( $filter->date_to ?? '' ); ?>" />
+				<button type="submit" class="button"><?php echo esc_html_x( 'Filter', 'button: apply the move-date range', 'moving-quote' ); ?></button>
+				<?php if ( $filter->is_filtered() ) : ?>
+					<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . Menu::SLUG ) ); ?>"><?php esc_html_e( 'Clear filters', 'moving-quote' ); ?></a>
+				<?php endif; ?>
+			</div>
+			<?php $table->search_box( __( 'Search leads', 'moving-quote' ), 'moving-quote-lead' ); ?>
+		</form>
 		<?php
 	}
 

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Chivabox\MovingQuote\Admin;
 
-use Chivabox\MovingQuote\Leads\{Labels, LeadRecord, LeadRepository, LeadStatus, SyncStatus};
+use Chivabox\MovingQuote\Leads\{Labels, LeadFilter, LeadRecord, LeadRepository, LeadStatus, SyncStatus};
 use Chivabox\MovingQuote\Plugin;
 use Chivabox\MovingQuote\Rest\Messages;
 use DateTimeImmutable;
@@ -31,18 +31,13 @@ final class LeadsListTable extends WP_List_Table {
 
 	/** Null for "All", and for a value `LeadStatus` doesn't recognize. */
 	public static function current_status(): ?LeadStatus {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- a read-only filter, not a state change; no nonce to check.
-		$value = $_GET['status'] ?? null;
-		$raw   = is_string( $value ) ? sanitize_text_field( wp_unslash( $value ) ) : '';
-		if ( '' === $raw ) {
-			return null;
-		}
+		return self::current_filter()->status;
+	}
 
-		try {
-			return LeadStatus::from( $raw );
-		} catch ( \ValueError ) {
-			return null;
-		}
+	/** Status, search, move-date range and sort, from the query string; every value is validated by `LeadFilter`. */
+	public static function current_filter(): LeadFilter {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- a read-only filter, not a state change; no nonce to check.
+		return LeadFilter::from_query( wp_unslash( $_GET ) );
 	}
 
 	public static function current_page(): int {
@@ -67,15 +62,33 @@ final class LeadsListTable extends WP_List_Table {
 		];
 	}
 
+	/** @return array<string, array{string, bool, string, string, string}> */
+	protected function get_sortable_columns(): array {
+		return [
+			'received_at' => [ 'received', true, '', '', 'desc' ],
+			'move'        => [ 'move', false, '', '', '' ],
+			'estimate'    => [ 'estimate', false, '', '', '' ],
+		];
+	}
+
+	public function no_items(): void {
+		if ( self::current_filter()->is_filtered() ) {
+			esc_html_e( 'No leads match these filters.', 'moving-quote' );
+			return;
+		}
+		parent::no_items();
+	}
+
 	/**
 	 * Keyed `'all'` for the unfiltered view, since a `null` key would collapse to `''`.
 	 *
 	 * @return array<string, string>
 	 */
 	protected function get_views(): array {
-		$counts  = $this->repository->count_by_status();
-		$current = self::current_status();
-		$base    = admin_url( 'admin.php?page=' . Menu::SLUG );
+		$filter  = self::current_filter();
+		$counts  = $this->repository->count_by_status( $filter );
+		$current = $filter->status;
+		$base    = add_query_arg( $filter->query_args(), admin_url( 'admin.php?page=' . Menu::SLUG ) );
 
 		$views        = [];
 		$views['all'] = self::view_link( $base, null === $current, _x( 'All', 'leads list view', 'moving-quote' ), $counts['all'] ?? 0 );
@@ -98,14 +111,13 @@ final class LeadsListTable extends WP_List_Table {
 	}
 
 	public function prepare_items(): void {
-		$status = self::current_status();
-		$page   = self::current_page();
+		$filter = self::current_filter();
 
-		$counts      = $this->repository->count_by_status();
-		$total       = $counts[ null === $status ? 'all' : $status->value ] ?? 0;
-		$this->items = $this->repository->page( $status, $page, self::PER_PAGE );
+		$counts      = $this->repository->count_by_status( $filter );
+		$total       = $counts[ null === $filter->status ? 'all' : $filter->status->value ] ?? 0;
+		$this->items = $this->repository->page( $filter, self::current_page(), self::PER_PAGE );
 
-		$this->_column_headers = [ $this->get_columns(), [], [] ];
+		$this->_column_headers = [ $this->get_columns(), [], $this->get_sortable_columns() ];
 		$this->set_pagination_args(
 			[
 				'total_items' => $total,
