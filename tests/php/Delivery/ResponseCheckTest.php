@@ -13,6 +13,12 @@ final class ResponseCheckTest extends TestCase {
 		self::assertSame( $expected, ResponseCheck::acknowledged( $status, $body ) );
 	}
 
+	public function test_a_test_acknowledgement_is_not_a_lead_acknowledgement(): void {
+		self::assertFalse( ResponseCheck::acknowledged( 200, '{"status":"test"}' ) );
+		self::assertTrue( ResponseCheck::acknowledged( 200, '{"status":"test"}', [ 'test' ] ) );
+		self::assertFalse( ResponseCheck::acknowledged( 200, '{"status":"accepted"}', [ 'test' ] ) );
+	}
+
 	/** @return iterable<string, array{int, string, bool}> */
 	public static function responses(): iterable {
 		return [

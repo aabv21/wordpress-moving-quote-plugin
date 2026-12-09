@@ -297,6 +297,24 @@ describe('lead intake webhook', () => {
     expect(await processedCount(requestUuid)).toBe(0);
   });
 
+  it('acknowledges a signed test request without recording it or reaching process-lead', async () => {
+    const requestUuid = randomUUID();
+    createdEventIds.add(requestUuid);
+    const text = JSON.stringify({ test: true, request_uuid: requestUuid });
+    const res = await postLead(text, signBody(text, requestUuid, secret));
+    expect(res.status).toBe(200);
+    expect(res.json).toEqual({ status: 'test' });
+    expect(await processedCount(requestUuid)).toBe(0);
+  });
+
+  it('rejects a test request signed for another uuid', async () => {
+    const requestUuid = randomUUID();
+    const text = JSON.stringify({ test: true, request_uuid: requestUuid });
+    const res = await postLead(text, signBody(text, requestUuid, secret, { jti: randomUUID() }));
+    expect(res.status).toBe(401);
+    expect(res.json).toEqual({ status: 'rejected', reason: 'jti_mismatch' });
+  });
+
   it('rejects a token whose jti does not match request_uuid', async () => {
     const { text, requestUuid } = buildBody();
     createdEventIds.add(requestUuid);

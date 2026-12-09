@@ -177,6 +177,7 @@ final class SettingsPage {
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Moving Quote Settings', 'moving-quote' ); ?></h1>
 			<?php settings_errors(); ?>
+			<?php TestLeadAction::render_result(); ?>
 			<form method="post" action="options.php">
 				<?php settings_fields( self::OPTION_GROUP ); ?>
 
@@ -194,6 +195,7 @@ final class SettingsPage {
 
 				<?php submit_button(); ?>
 			</form>
+			<?php TestLeadAction::render_button(); ?>
 		</div>
 		<?php
 	}

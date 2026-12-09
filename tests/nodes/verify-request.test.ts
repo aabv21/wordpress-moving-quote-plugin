@@ -44,4 +44,27 @@ describe('verify-request', () => {
     expect(run({ body: JSON.parse(bad) as unknown, body_sha256: sha(bad), jwtPayload: { ...claims, body_sha256: sha(bad) } }, now))
       .toEqual({ ok: false, status: 422, reason: 'invalid_payload' });
   });
+  describe('test request', () => {
+    const testBody = JSON.stringify({ test: true, request_uuid: '0b6f1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4' });
+    const testInput = (over: Record<string, unknown> = {}, text = testBody) => ({
+      body: JSON.parse(text) as unknown,
+      body_sha256: sha(text),
+      jwtPayload: { jti: '0b6f1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4', iat: now - 10, exp: now + 290, body_sha256: sha(text), ...over },
+    });
+
+    it('recognizes a signed test marker without parsing a lead', () => {
+      expect(run(testInput(), now)).toEqual({ ok: true, test: true });
+    });
+    it('still checks the signature binding and lifetime', () => {
+      expect(run(testInput({ body_sha256: sha('{}') }), now)).toEqual({ ok: false, status: 401, reason: 'body_hash_mismatch' });
+      expect(run(testInput({ iat: now - 400, exp: now - 100 }), now)).toEqual({ ok: false, status: 401, reason: 'token_expired' });
+      expect(run(testInput({ jti: '00000000-0000-4000-8000-000000000000' }), now)).toEqual({ ok: false, status: 401, reason: 'jti_mismatch' });
+    });
+    it('rejects a marker with extra keys or a non-boolean flag as an invalid payload', () => {
+      const extra = JSON.stringify({ test: true, request_uuid: '0b6f1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4', customer: {} });
+      expect(run(testInput({ body_sha256: sha(extra) }, extra), now)).toEqual({ ok: false, status: 422, reason: 'invalid_payload' });
+      const flag = JSON.stringify({ test: 'true', request_uuid: '0b6f1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4' });
+      expect(run(testInput({ body_sha256: sha(flag) }, flag), now)).toEqual({ ok: false, status: 422, reason: 'invalid_payload' });
+    });
+  });
 });

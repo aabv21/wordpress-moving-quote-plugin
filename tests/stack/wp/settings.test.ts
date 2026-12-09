@@ -93,6 +93,25 @@ describe('settings page', () => {
     }
   });
 
+  it('refuses the test-lead action to a subscriber and to an admin without its nonce', async () => {
+    const password = randomBytes(18).toString('hex');
+    await wp(['user', 'create', SUBSCRIBER_LOGIN, `${SUBSCRIBER_LOGIN}@example.com`, '--role=subscriber', `--user_pass=${password}`]);
+    try {
+      const subscriberCookies = await login(SUBSCRIBER_LOGIN, password);
+      const post = async (cookies: string): Promise<Response> =>
+        fetch(site('/wp-admin/admin-post.php'), {
+          method: 'POST',
+          headers: { Cookie: cookies, 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ action: 'moving_quote_send_test_lead' }),
+          redirect: 'manual',
+        });
+      expect((await post(subscriberCookies)).status).toBe(403);
+      expect((await post(adminCookies)).status).toBe(403);
+    } finally {
+      await wp(['user', 'delete', SUBSCRIBER_LOGIN, '--yes']);
+    }
+  });
+
   it('shows every city, an empty secret field, and never the real secret, to an admin', async () => {
     const res = await fetchSettingsPage(adminCookies);
     expect(res.status).toBe(200);
