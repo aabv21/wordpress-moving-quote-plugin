@@ -40,7 +40,7 @@ describe('CI', () => {
     expect(n8n).toContain('run: pnpm run setup');
     expect(wp).not.toContain('config.json');
     expect(wp).not.toContain('pnpm run setup');
-    expect(wp).toContain('docker compose up -d --wait db wordpress wpcli\n');
+    expect(wp).toContain('docker compose up -d --wait db wordpress wpcli mailpit\n');
   });
 
   it('the Stack gate fails unless both halves succeeded', () => {

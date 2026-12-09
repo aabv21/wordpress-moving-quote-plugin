@@ -207,14 +207,15 @@ final class LeadRepository {
 	}
 
 	/**
-	 * Stores a delivery attempt's result, only while `sync_status = 'pending'`, so a stale-lease
-	 * worker never overwrites a row another run marked `sent`. A write that matches nothing is
-	 * skipped; the row keeps its lease and cron retries it.
+	 * Stores a delivery attempt's result, only while `sync_status = 'pending'` and `attempts` is
+	 * still the count this attempt started from, so a stale-lease worker never overwrites a row
+	 * another run marked `sent`, or one a Retry has since reset. A write that matches nothing is
+	 * skipped; the row keeps its lease and cron retries it. True when the row changed.
 	 */
-	public function apply_sync( int $id, SyncUpdate $update ): void {
+	public function apply_sync( int $id, SyncUpdate $update ): bool {
 		global $wpdb;
 
-		$wpdb->update(
+		$updated = $wpdb->update(
 			$this->table(),
 			[
 				'sync_status'     => $update->status->value,
@@ -226,10 +227,13 @@ final class LeadRepository {
 			[
 				'id'          => $id,
 				'sync_status' => SyncStatus::Pending->value,
+				'attempts'    => $update->attempts - 1,
 			],
 			[ '%s', '%d', '%d', '%s', '%s' ],
-			[ '%d', '%s' ]
+			[ '%d', '%s', '%d' ]
 		);
+
+		return is_int( $updated ) && $updated > 0;
 	}
 
 	/**

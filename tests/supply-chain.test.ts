@@ -122,7 +122,7 @@ const composeConfig = async (args: string[]): Promise<Record<string, { security_
 test('every long-running Compose service disables privilege escalation', async () => {
   // "php" is a one-shot tools container, never long-running.
   const queue = await composeConfig(['-f', 'compose.yaml', '-f', 'compose.queue.yaml']);
-  for (const name of ['db', 'wordpress', 'wpcli', 'cron', 'postgres', 'n8n', 'redis', 'n8n-worker']) {
+  for (const name of ['db', 'wordpress', 'wpcli', 'cron', 'mailpit', 'postgres', 'n8n', 'redis', 'n8n-worker']) {
     expect(queue[name]?.security_opt, name).toContain('no-new-privileges:true');
   }
 });
@@ -133,7 +133,7 @@ test('only n8n (and the worker that extends it) drops every Linux capability', a
   expect(queue['n8n-worker']?.cap_drop).toEqual(['ALL']);
   // The other images drop from root at startup, which needs capabilities (chown, setuid/setgid)
   // not yet proven safe to drop per image.
-  for (const name of ['db', 'wordpress', 'wpcli', 'cron', 'postgres', 'redis']) {
+  for (const name of ['db', 'wordpress', 'wpcli', 'cron', 'mailpit', 'postgres', 'redis']) {
     expect(queue[name]?.cap_drop, name).toBeUndefined();
   }
 });

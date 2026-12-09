@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { decodeVerified } from '../lib/jwt.ts';
 import { createPendingRowParker, deleteCreatedLeads, validLead } from '../lib/leads.ts';
+import { clearMailbox, mailbox, mailText } from '../lib/mailpit.ts';
 import { startReceiver, type Receiver } from '../lib/receiver.ts';
 import { clearDebugLog, disableDelivery, pluginLogLines, required, resetRateLimits, rest, restNonce, sqlWp, table, wp } from '../lib/stack.ts';
 
@@ -406,4 +407,153 @@ echo json_encode( [ 'status' => $update->status->value, 'last_error' => $update-
 // Last, so it covers every case in this file.
 it('logs nothing from the plugin', async () => {
   await expect(pluginLogLines()).resolves.toEqual([]);
+});
+
+describe('the Failed-delivery email', () => {
+  let receiver: Receiver;
+  let nonce: string;
+
+  beforeAll(async () => {
+    nonce = await restNonce();
+    await parkPendingRows();
+    receiver = await startReceiver();
+    await wp(['option', 'patch', 'update', OPTION_NAME, 'webhook_url', receiver.url]);
+    await clearMailbox();
+  });
+
+  afterAll(async () => {
+    await wp(['option', 'patch', 'update', OPTION_NAME, 'webhook_url', PRODUCTION_WEBHOOK_URL]);
+    await receiver.close();
+    await deleteCreatedLeads();
+    await restoreParkedRows();
+    await clearMailbox();
+  });
+
+  beforeEach(async () => {
+    await resetRateLimits();
+    receiver.reply(503, '');
+  });
+
+  afterEach(async () => {
+    await parkPendingRows();
+  });
+
+  // The outbox pass itself, not `wp cron event run`: the cron sidecar also runs that event every
+  // minute, and WP-CLI answers "Invalid cron event" while the other run holds it.
+  async function runOutbox(): Promise<void> {
+    await wp(['eval', 'Chivabox\\MovingQuote\\Delivery\\Outbox::process_due();']);
+  }
+
+  /** A saved lead, still pending after its failed inline attempt. */
+  async function pendingLead(): Promise<{ uuid: string; reference: string; id: string }> {
+    const lead = validLead();
+    const res = await rest(LEADS_PATH, lead, { nonce });
+    expect(res.status).toBe(201);
+    const uuid = lead.submission_id as string;
+    const row = await rowByUuid(uuid);
+    expect(row.sync_status).toBe('pending');
+    return { uuid, reference: `MQ-${uuid.replace(/-/g, '').slice(0, 8).toUpperCase()}`, id: row.id };
+  }
+
+  /** One attempt short of giving up, due now; the next cron run is the 10th. */
+  async function makeLastAttempt(uuid: string): Promise<void> {
+    await sqlWp(`UPDATE ${await table()} SET sync_status = 'pending', attempts = 9, next_attempt_at = 0 WHERE request_uuid = '${uuid}'`);
+  }
+
+  async function mailsFor(reference: string): Promise<{ id: string; subject: string; to: string[] }[]> {
+    return (await mailbox()).filter((mail) => mail.subject.includes(reference));
+  }
+
+  it('sends exactly one plain-text email when delivery gives up, and none on later cron runs', async () => {
+    const { uuid, reference } = await pendingLead();
+    expect(await mailsFor(reference)).toHaveLength(0);
+
+    await makeLastAttempt(uuid);
+    await runOutbox();
+
+    const row = await rowByUuid(uuid);
+    expect(row.sync_status).toBe('failed');
+    expect(row.attempts).toBe('10');
+
+    const mails = await mailsFor(reference);
+    expect(mails).toHaveLength(1);
+    const mail = mails[0];
+    if (undefined === mail) throw new Error('unreachable: length already asserted to be 1');
+    expect(mail.to).toEqual([required('TEAM_EMAIL')]);
+    expect(mail.subject).toMatch(/^\[.+\] Lead MQ-[0-9A-F]{8} could not be delivered$/);
+
+    const text = await mailText(mail.id);
+    expect(text).toContain(reference);
+    expect(text).toContain('/wp-admin/admin.php?page=moving-quote');
+    // The reference and a link only: nothing the customer typed.
+    for (const personal of ['Test Customer', 'customer@example.com', '570000000001']) {
+      expect(text).not.toContain(personal);
+    }
+
+    await forceDue(uuid);
+    await runOutbox();
+    await runOutbox();
+    expect(await mailsFor(reference)).toHaveLength(1);
+  });
+
+  it('apply_sync() reports a changed row once, so a stale duplicate write sends nothing', async () => {
+    const { uuid, reference, id } = await pendingLead();
+    await makeLastAttempt(uuid);
+
+    const script = `
+<?php
+use Chivabox\\MovingQuote\\Delivery\\{Outbox, SyncTransition};
+use Chivabox\\MovingQuote\\Leads\\LeadRepository;
+$repository = new LeadRepository();
+$lead       = $repository->find( (int) $args[0] );
+// The same stale record delivered twice: the second runner started from the same attempt count.
+Outbox::deliver( $lead );
+Outbox::deliver( $lead );
+$update = SyncTransition::after_attempt( 9, false, 'late', time() );
+echo json_encode( [ 'late_write' => $repository->apply_sync( (int) $args[0], $update ) ] );
+`;
+    const out = await wp(['eval-file', '-', id], script);
+    expect((JSON.parse(out) as { late_write: boolean }).late_write).toBe(false);
+
+    expect((await rowByUuid(uuid)).sync_status).toBe('failed');
+    expect(await mailsFor(reference)).toHaveLength(1);
+  });
+
+  it('a late Failed write cannot undo a Retry or alert again (the attempt count fences it)', async () => {
+    const { uuid, id } = await pendingLead();
+    // Already Failed (the stalled runner's rival gave up), so requeue() applies.
+    await sqlWp(`UPDATE ${await table()} SET sync_status = 'failed', attempts = 10, next_attempt_at = 0 WHERE request_uuid = '${uuid}'`);
+
+    const script = `
+<?php
+use Chivabox\\MovingQuote\\Delivery\\SyncTransition;
+use Chivabox\\MovingQuote\\Leads\\LeadRepository;
+$repository = new LeadRepository();
+$id         = (int) $args[0];
+$repository->requeue( $id, time() );
+// A stalled runner that started at 9 attempts writes its Failed result after the Retry reset the row to 0.
+$stale = SyncTransition::after_attempt( 9, false, 'stale runner', time() );
+echo json_encode( [ 'applied' => $repository->apply_sync( $id, $stale ) ] );
+`;
+    const out = await wp(['eval-file', '-', id], script);
+    expect((JSON.parse(out) as { applied: boolean }).applied).toBe(false);
+    const row = await rowById(id);
+    expect(row.sync_status).toBe('pending');
+    expect(row.attempts).toBe('0');
+    await sqlWp(`DELETE FROM ${await table()} WHERE request_uuid = '${uuid}'`);
+  });
+
+  it('a lead that fails again after a Retry alerts again: one more email per run of ten failures', async () => {
+    const { uuid, reference, id } = await pendingLead();
+    await makeLastAttempt(uuid);
+    await runOutbox();
+    expect(await mailsFor(reference)).toHaveLength(1);
+
+    await wp(['eval', `( new Chivabox\\MovingQuote\\Leads\\LeadRepository() )->requeue( ${id}, time() );`]);
+    await makeLastAttempt(uuid);
+    await runOutbox();
+
+    expect((await rowByUuid(uuid)).sync_status).toBe('failed');
+    expect(await mailsFor(reference)).toHaveLength(2);
+  });
 });
