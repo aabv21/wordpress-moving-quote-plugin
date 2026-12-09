@@ -35,7 +35,7 @@ The supply-chain test goes red at step 1 on purpose, as the reminder for step 3;
 
 **CI** installs with `pnpm/setup` (pinned by SHA), `actions/setup-node` with `cache: pnpm`, `pnpm install --frozen-lockfile`, then `pnpm audit --audit-level=high`.
 
-**Dependabot** (`.github/dependabot.yml`) adds a cooldown to every ecosystem: semver-tiered for `npm` (which covers the pnpm lockfile) and `composer` (14 days major, 7 minor, 7 patch), and a flat `default-days: 7` for `docker`, `docker-compose`, and `github-actions`, which lack a shared semver convention. Every version PR is therefore already past pnpm's 3-day gate. Security updates skip the cooldown.
+**Dependabot** (`.github/dependabot.yml`) adds a cooldown to every ecosystem: semver-tiered for `npm` (which covers the pnpm lockfile) and `composer` (14 days major, 7 minor, 7 patch), and a flat `default-days: 7` for `docker`, `docker-compose`, and `github-actions`, which lack a shared semver convention. Every version PR is therefore already past pnpm's 3-day gate. Security updates skip the cooldown. Version updates are grouped: one weekly PR each for npm's and Composer's minor and patch bumps, one for every action, and one for every Compose image; a major still comes alone, and the PHP image keeps its own PR.
 
 ### Composer (the PHP equivalent)
 
