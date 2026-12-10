@@ -578,8 +578,8 @@ rect.c-bg-rect { fill: var(--bg); }
           <text x="421.8333333333333" y="323" class="t-cloud" font-size="8" text-anchor="middle">wait</text>
         </g>
 
-        <g id="node-failed" data-node-id="failed" data-node-label="Failed" tabindex="0" role="button" aria-label="Focus Failed, 10 attempts used, Lifecycle state" aria-pressed="false" data-node-kind="failure" data-node-sublabel="10 attempts used" data-node-tag="stuck notice" data-node-context="Lifecycle state">
-          <title>Failed · 10 attempts used · Lifecycle state · stuck notice</title>
+        <g id="node-failed" data-node-id="failed" data-node-label="Failed" tabindex="0" role="button" aria-label="Focus Failed, 10 attempts used, Lifecycle state" aria-pressed="false" data-node-kind="failure" data-node-sublabel="10 attempts used" data-node-tag="email + notice" data-node-context="Lifecycle state">
+          <title>Failed · 10 attempts used · Lifecycle state · email + notice</title>
           <rect x="550.3333333333333" y="268" width="140" height="64" rx="8" class="c-mask"/>
           <rect x="550.3333333333333" y="268" width="140" height="64" rx="8" class="c-security" data-animate="node" style="--step: 7;" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="failure" class="semantic-sigil s-security" transform="translate(556.3333333333333 274) scale(0.6875)">
@@ -588,7 +588,7 @@ rect.c-bg-rect { fill: var(--bg); }
           </g>
           <text data-node-label="" x="620.3333333333333" y="291" class="t-primary" font-size="12" font-weight="600" text-anchor="middle">Failed</text>
           <text x="620.3333333333333" y="308" class="t-muted" font-size="9" text-anchor="middle">10 attempts used</text>
-          <text x="620.3333333333333" y="323" class="t-security" font-size="8" text-anchor="middle">stuck notice</text>
+          <text x="620.3333333333333" y="323" class="t-security" font-size="8" text-anchor="middle">email + notice</text>
         </g>
 
         <!-- Transition labels -->

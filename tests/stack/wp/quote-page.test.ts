@@ -17,8 +17,10 @@ interface QuoteFormConfig {
   strings: Record<string, string>;
 }
 
+/** One pass, so `&amp;lt;` stays `&lt;`. */
+const ENTITIES: Record<string, string> = { '&quot;': '"', '&#039;': "'", '&amp;': '&', '&lt;': '<', '&gt;': '>' };
 function decodeHtmlEntities(text: string): string {
-  return text.replaceAll('&quot;', '"').replaceAll('&#039;', "'").replaceAll('&amp;', '&').replaceAll('&lt;', '<').replaceAll('&gt;', '>');
+  return text.replace(/&(?:quot|#039|amp|lt|gt);/g, (entity) => ENTITIES[entity] ?? entity);
 }
 
 /** By regex: this repo has no HTML parser dependency. */

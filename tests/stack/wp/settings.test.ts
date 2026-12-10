@@ -40,8 +40,10 @@ function scrapeForm(html: string): { fields: [string, string][]; wpNonce: string
   return { fields, wpNonce, optionPage, httpReferer: decodeHtmlEntities(httpReferer) };
 }
 
+/** One pass, so `&#038;amp;` stays `&amp;`. */
+const ENTITIES: Record<string, string> = { '&#038;': '&', '&amp;': '&', '&quot;': '"', '&#039;': "'" };
 function decodeHtmlEntities(text: string): string {
-  return text.replaceAll('&#038;', '&').replaceAll('&amp;', '&').replaceAll('&quot;', '"').replaceAll('&#039;', "'");
+  return text.replace(/&(?:#038|amp|quot|#039);/g, (entity) => ENTITIES[entity] ?? entity);
 }
 
 async function submitSettingsForm(scraped: ReturnType<typeof scrapeForm>, cookies: string, overrides: Record<string, string> = {}): Promise<Response> {
@@ -88,6 +90,25 @@ describe('settings page', () => {
       const html = await res.text();
       expect(res.status).toBe(403);
       expect(html).toContain('Sorry, you are not allowed to access this page.');
+    } finally {
+      await wp(['user', 'delete', SUBSCRIBER_LOGIN, '--yes']);
+    }
+  });
+
+  it('refuses the test-lead action to a subscriber and to an admin without its nonce', async () => {
+    const password = randomBytes(18).toString('hex');
+    await wp(['user', 'create', SUBSCRIBER_LOGIN, `${SUBSCRIBER_LOGIN}@example.com`, '--role=subscriber', `--user_pass=${password}`]);
+    try {
+      const subscriberCookies = await login(SUBSCRIBER_LOGIN, password);
+      const post = async (cookies: string): Promise<Response> =>
+        fetch(site('/wp-admin/admin-post.php'), {
+          method: 'POST',
+          headers: { Cookie: cookies, 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ action: 'moving_quote_send_test_lead' }),
+          redirect: 'manual',
+        });
+      expect((await post(subscriberCookies)).status).toBe(403);
+      expect((await post(adminCookies)).status).toBe(403);
     } finally {
       await wp(['user', 'delete', SUBSCRIBER_LOGIN, '--yes']);
     }

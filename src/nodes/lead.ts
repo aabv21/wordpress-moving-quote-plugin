@@ -44,7 +44,7 @@ export interface Lead {
 }
 
 /** Lowercase only: PHP lowercases every UUID, and `processed_events.event_id` is case-sensitive. */
-const UUID_V4_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+export const UUID_V4_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const MOVE_TYPES = new Set<string>(['apartment', 'house', 'office']);
 const EXTRAS = new Set<string>(['packing', 'furniture_assembly', 'storage', 'piano_fragile']);
 const MOVE_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;

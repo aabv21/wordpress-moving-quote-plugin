@@ -207,14 +207,15 @@ final class LeadRepository {
 	}
 
 	/**
-	 * Stores a delivery attempt's result, only while `sync_status = 'pending'`, so a stale-lease
-	 * worker never overwrites a row another run marked `sent`. A write that matches nothing is
-	 * skipped; the row keeps its lease and cron retries it.
+	 * Stores a delivery attempt's result, only while `sync_status = 'pending'` and `attempts` is
+	 * still the count this attempt started from, so a stale-lease worker never overwrites a row
+	 * another run marked `sent`, or one a Retry has since reset. A write that matches nothing is
+	 * skipped; the row keeps its lease and cron retries it. True when the row changed.
 	 */
-	public function apply_sync( int $id, SyncUpdate $update ): void {
+	public function apply_sync( int $id, SyncUpdate $update ): bool {
 		global $wpdb;
 
-		$wpdb->update(
+		$updated = $wpdb->update(
 			$this->table(),
 			[
 				'sync_status'     => $update->status->value,
@@ -226,64 +227,55 @@ final class LeadRepository {
 			[
 				'id'          => $id,
 				'sync_status' => SyncStatus::Pending->value,
+				'attempts'    => $update->attempts - 1,
 			],
 			[ '%s', '%d', '%d', '%s', '%s' ],
-			[ '%d', '%s' ]
+			[ '%d', '%s', '%d' ]
 		);
+
+		return is_int( $updated ) && $updated > 0;
 	}
 
 	/**
-	 * Newest first (`created_at` DESC, then `id` DESC). `$page` is 1-based.
+	 * One page of leads matching `$filter`, in its sort order (newest first by default). `$page` is
+	 * 1-based.
 	 *
 	 * @return list<LeadRecord>
 	 */
-	public function page( ?LeadStatus $status, int $page, int $per_page ): array {
+	public function page( LeadFilter $filter, int $page, int $per_page ): array {
 		global $wpdb;
 
-		$offset = max( 0, $page - 1 ) * $per_page;
+		$where = $filter->where( $wpdb->esc_like( ... ) );
+		$args  = [ $this->table(), ...$where['args'], $per_page, max( 0, $page - 1 ) * $per_page ];
 
-		if ( null === $status ) {
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- %i interpolates the table name inside prepare() itself.
-			$rows = $wpdb->get_results(
-				$wpdb->prepare(
-					'SELECT * FROM %i ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d',
-					$this->table(),
-					$per_page,
-					$offset
-				),
-				ARRAY_A
-			);
-		} else {
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- %i interpolates the table name inside prepare() itself.
-			$rows = $wpdb->get_results(
-				$wpdb->prepare(
-					'SELECT * FROM %i WHERE status = %s ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d',
-					$this->table(),
-					$status->value,
-					$per_page,
-					$offset
-				),
-				ARRAY_A
-			);
-		}
+		// phpcs:disable WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders -- %i is the table; LeadFilter's WHERE holds only %s placeholders and its ORDER BY comes from a column allowlist.
+		$sql = $wpdb->prepare( 'SELECT * FROM %i' . $where['sql'] . $filter->order_by() . ' LIMIT %d OFFSET %d', $args );
 
 		/** @var list<array<string, string|null>>|null $rows ARRAY_A always keys by column name */
+		$rows = $wpdb->get_results( $sql, ARRAY_A );
+		// phpcs:enable WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders
+
 		return self::parseable_rows( $rows ?? [] );
 	}
 
 	/**
-	 * The count for every `LeadStatus` (zero included) plus `all`, from one `GROUP BY` query.
+	 * The count for every `LeadStatus` (zero included) plus `all`, from one `GROUP BY` query. With a
+	 * `$filter`, only the leads matching its search and dates count (its status is ignored), so the
+	 * status links show how many each would list.
 	 *
 	 * @return array<string, int>
 	 */
-	public function count_by_status(): array {
+	public function count_by_status( ?LeadFilter $filter = null ): array {
 		global $wpdb;
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- %i interpolates the table name inside prepare() itself.
+		$where = ( $filter?->without_status() ?? new LeadFilter() )->where( $wpdb->esc_like( ... ) );
+
+		// phpcs:disable WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders -- %i is the table; LeadFilter's WHERE holds only %s placeholders.
 		$rows = $wpdb->get_results(
-			$wpdb->prepare( 'SELECT status, COUNT(*) AS total FROM %i GROUP BY status', $this->table() ),
+			$wpdb->prepare( 'SELECT status, COUNT(*) AS total FROM %i' . $where['sql'] . ' GROUP BY status', [ $this->table(), ...$where['args'] ] ),
 			ARRAY_A
 		);
+		// phpcs:enable WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders
 
 		$counts = [ 'all' => 0 ];
 		foreach ( LeadStatus::cases() as $case ) {
@@ -393,7 +385,7 @@ final class LeadRepository {
 	}
 
 	/**
-	 * Leads with `id > $after_id`, ascending by id: the CSV export's cursor. Unlike `page()`'s
+	 * Leads matching `$filter` (its sort is ignored) with `id > $after_id`, ascending by id: the CSV export's cursor. Unlike `page()`'s
 	 * `created_at` order, an id cursor never re-reads or skips a row added mid-export.
 	 *
 	 * `records` can be shorter than `raw_count` when unparseable rows were skipped. Callers loop on
@@ -402,33 +394,16 @@ final class LeadRepository {
 	 *
 	 * @return array{records: list<LeadRecord>, raw_count: int, last_raw_id: int}
 	 */
-	public function chunk_after( ?LeadStatus $status, int $after_id, int $limit ): array {
+	public function chunk_after( LeadFilter $filter, int $after_id, int $limit ): array {
 		global $wpdb;
 
-		if ( null === $status ) {
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- %i interpolates the table name inside prepare() itself.
-			$rows = $wpdb->get_results(
-				$wpdb->prepare(
-					'SELECT * FROM %i WHERE id > %d ORDER BY id ASC LIMIT %d',
-					$this->table(),
-					$after_id,
-					$limit
-				),
-				ARRAY_A
-			);
-		} else {
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- %i interpolates the table name inside prepare() itself.
-			$rows = $wpdb->get_results(
-				$wpdb->prepare(
-					'SELECT * FROM %i WHERE id > %d AND status = %s ORDER BY id ASC LIMIT %d',
-					$this->table(),
-					$after_id,
-					$status->value,
-					$limit
-				),
-				ARRAY_A
-			);
-		}
+		$where = $filter->where( $wpdb->esc_like( ... ) );
+		$sql   = '' === $where['sql'] ? ' WHERE id > %d' : $where['sql'] . ' AND id > %d';
+		$args  = [ $this->table(), ...$where['args'], $after_id, $limit ];
+
+		// phpcs:disable WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders -- %i is the table; LeadFilter's WHERE holds only %s placeholders.
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i' . $sql . ' ORDER BY id ASC LIMIT %d', $args ), ARRAY_A );
+		// phpcs:enable WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders
 
 		/** @var list<array<string, string|null>>|null $rows ARRAY_A always keys by column name */
 		$raw_rows = $rows ?? [];

@@ -11,8 +11,12 @@ final class WebhookClient {
 	private const TIMEOUT_SECONDS      = 5;
 	private const ERROR_EXCERPT_LENGTH = 200;
 
-	/** Null on an acknowledged 2xx, otherwise the error text. */
-	public static function send( string $url, string $jwt, string $body ): ?string {
+	/**
+	 * Null on an acknowledged 2xx, otherwise the error text.
+	 *
+	 * @param list<string> $acknowledged the `status` values that count as delivered
+	 */
+	public static function send( string $url, string $jwt, string $body, array $acknowledged = ResponseCheck::LEAD_STATUSES ): ?string {
 		$response = wp_remote_post(
 			$url,
 			[
@@ -39,7 +43,7 @@ final class WebhookClient {
 			return "HTTP {$status}: " . self::excerpt( $response_body );
 		}
 
-		if ( ResponseCheck::acknowledged( $status, $response_body ) ) {
+		if ( ResponseCheck::acknowledged( $status, $response_body, $acknowledged ) ) {
 			return null;
 		}
 

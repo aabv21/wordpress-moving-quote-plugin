@@ -10,7 +10,7 @@ Chivabox Movers' moving-quote plugin: a WordPress plugin that prices a move in a
 
 - `plugin/moving-quote/`: the plugin (namespace `Chivabox\MovingQuote`). `src/` has `Pricing/`, `Settings/`, `Install/`, `Admin/`, `Leads/`, `Security/`, `Rest/`, `Delivery/`, `Frontend/`. Shared pieces: `Leads\Labels` (every translated label), `Leads\EmailRule`, `Rest\Responses`, `Admin\CsvExporter`, and the `Plugin::TIMEZONE` and `Pricing\Estimate::CURRENCY` constants. The committed `vendor/` is a generated autoloader. `assets/` holds the stylesheets and the generated scripts; `languages/` the `moving-quote` text domain.
 - `site/theme/`: the demo site's block child theme `chivabox`: tokens, patterns (the page copy), templates, fonts, photos, `languages/`.
-- `site/mu-plugins/`: the demo site's own glue (Polylang for navigation menus), not part of the plugin.
+- `site/mu-plugins/`: the demo site's own glue (Polylang for navigation menus, the local Mailpit mail transport), not part of the plugin.
 - `src/frontend/`: the browser TypeScript (`quote-form.ts`, `thank-you.ts`, `form/`, `lib/`), bundled by esbuild into `plugin/moving-quote/assets/`.
 - `src/nodes/`: the Code-node sources (`lead.ts`, `locale.ts`, `verify-request.ts`, `map-lead.ts` over `messages.ts`, `sheet-row.ts` and `emails.ts`, `error-alert.ts`), bundled into each node's `jsCode`.
 - `workflows/`: `lead-intake`, `process-lead`, `error-handler`, `weekly-digest` (also `src/nodes/weekly-digest.ts`), mounted read-only into n8n.
@@ -78,7 +78,7 @@ PHP and WordPress (`docs/plugin.md`, `docs/api.md`):
 Tests and the stack:
 - No `wp db query` in stack tests: use `sqlWp()`.
 - A test outside `tests/stack/` never imports `tests/stack/lib/stack.ts`, directly or transitively (`eslint.config.ts` enforces it).
-- One stack at a time: every demo binds `127.0.0.1:5678`, this one also `8080`. Run `docker compose ls` first and never stop another stack.
+- One stack at a time: every demo binds `127.0.0.1:5678`, this one also `8080` and `8025`. Run `docker compose ls` first and never stop another stack.
 - Secrets live only in `.env` and n8n credentials. Test emails use `example.com`; names are invented.
 
 ## Conventions

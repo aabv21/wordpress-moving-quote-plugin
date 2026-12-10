@@ -205,7 +205,7 @@ describe('lead-intake.json', () => {
     expect(p.encoding ?? 'hex').toBe('hex');
   });
 
-  it('pins "Request valid?" to test $json.ok, wired true to Read config and false to Reject request, with no extra fan-out', () => {
+  it('pins "Request valid?" to test $json.ok, wired true to Test request? and false to Reject request, with no extra fan-out', () => {
     const n = node(wf, 'Request valid?');
     const conditions = (n.parameters.conditions as { conditions: { leftValue: string; operator: unknown }[] }).conditions;
     expect(conditions).toHaveLength(1);
@@ -214,9 +214,28 @@ describe('lead-intake.json', () => {
 
     const connections = wf.connections as Record<string, { main: { node: string; type: string; index: number }[][] }>;
     expect(connections['Request valid?']?.main).toEqual([
-      [{ node: 'Read config', type: 'main', index: 0 }],
+      [{ node: 'Test request?', type: 'main', index: 0 }],
       [{ node: 'Reject request', type: 'main', index: 0 }],
     ]);
+  });
+
+  it('pins "Test request?" to test $json.test === true, wired true to Respond test (200 { status: test }) and false to Read config, so a test request never reaches the config, the insert or process-lead', () => {
+    const n = node(wf, 'Test request?');
+    const conditions = (n.parameters.conditions as { conditions: { leftValue: string; operator: unknown }[] }).conditions;
+    expect(conditions).toHaveLength(1);
+    expect(conditions[0]?.leftValue).toBe('={{ $json.test === true }}');
+    expect(conditions[0]?.operator).toEqual({ type: 'boolean', operation: 'true', singleValue: true });
+
+    const connections = wf.connections as Record<string, { main: { node: string; type: string; index: number }[][] }>;
+    expect(connections['Test request?']?.main).toEqual([
+      [{ node: 'Respond test', type: 'main', index: 0 }],
+      [{ node: 'Read config', type: 'main', index: 0 }],
+    ]);
+    expect(connections['Respond test']).toBeUndefined();
+
+    const respond = node(wf, 'Respond test').parameters as { responseBody: string; options: { responseCode: number } };
+    expect(respond.responseBody).toBe("={{ { status: 'test' } }}");
+    expect(respond.options.responseCode).toBe(200);
   });
 
   it('pins "Read config" with alwaysOutputData and executeOnce as defense in depth, on top of the node\'s own loud failure on a missing file', () => {

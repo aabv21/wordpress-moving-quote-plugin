@@ -22,10 +22,12 @@ Field rules come from `LeadValidator::quote()` (the estimate fields) and `LeadVa
 | Auth | `Authorization: Bearer <JWT>` (JSON Web Token), HS256 with the shared webhook secret; the algorithm is pinned by the `jwtAuth` credential |
 | Claims | `iat`, `exp` (`iat + 300`), `jti` (JWT ID, equal to `request_uuid`), `body_sha256` (the SHA-256 of the exact body bytes) |
 | Body | The lead payload: `request_uuid`, `reference`, `submitted_at`, `site_name`, `team_email`, `locale`, `contact` (`phone`, `whatsapp`; optional for a lead queued by an older plugin), `customer`, `move`, `estimate`. `src/nodes/lead.ts` (`parseLead()`) is the contract, and `tests/fixtures/lead-payload.json` its fixed example. |
-| 200 | `{"status": "accepted"}` or `{"status": "duplicate"}` |
+| 200 | `{"status": "accepted"}` or `{"status": "duplicate"}`; `{"status": "test"}` for a test request (below) |
 | 401 | `missing_claims`, `token_lifetime`, `token_not_yet_valid`, `token_expired`, `body_hash_mismatch`, `jti_mismatch` |
 | 403 | A missing token or a bad signature, rejected by the Webhook node's own `jwtAuth` check before any execution starts (plain text) |
 | 422 | `invalid_payload` |
+
+**Test request.** The Settings page's "Send test lead" posts `{ "test": true, "request_uuid": "<uuid v4>" }` (exactly those two keys; `Delivery\TestPing`), signed like a lead (`jti` = that UUID, `body_sha256`). `Verify request` returns `{ ok: true, test: true }` after the same claim, lifetime and hash checks; `Test request?` then answers `{ "status": "test" }` (200) from `Respond test`, before `Read config`, so nothing is recorded in `processed_events`, no row is appended and no email is sent. Any other body shape goes through the lead contract.
 
 The payload contract changes in four places together: `LeadPayload::body()`, `parseLead()`, `tests/fixtures/lead-payload.json` and both parity tests.
 
@@ -36,11 +38,12 @@ Each handler checks `manage_options` first (403; a missing or non-numeric `id` i
 | Action | Caller | Auth | Request fields | Success | Errors |
 |---|---|---|---|---|---|
 | `moving_quote_update_status` | The status form on each Leads row (POST) | `manage_options` + nonce `moving_quote_update_status_{id}` | `id`, `status` (the "Mark contacted" button on a `new` row posts the same action with `status=contacted`) | Redirect with a notice; an unknown status is a no-op | 400, 403 |
+| `moving_quote_send_test_lead` | The "Send test lead" form under the Settings form (POST) | `manage_options` (403) + nonce `moving_quote_send_test_lead` | none | Signs and posts a test request to the saved webhook, stores the result in a 60-second per-user transient and redirects to Settings, which shows it once; with delivery off it reports that instead of sending | 403 |
 | `moving_quote_update_notes` | The notes form inside a Leads row's "Edit notes" (POST) | `manage_options` + nonce `moving_quote_update_notes_{id}` | `id`, `notes` (trimmed, control characters other than line feeds removed, cut to 2,000 characters) | Redirect with a notice | 400, 403 |
 | `moving_quote_confirm_date` | "Confirm my moving date" on the customer status page (POST, public: `admin_post_nopriv_` too) | The signed token in the request (HMAC of the lead UUID, `hash_equals`); no nonce, since the visitor has no session | `lead`, `token` | Stamps `date_confirmed_at` once, then redirects to the status page with `confirmed=1` | A bad token, another lead's UUID or an erased lead redirect to the page without `confirmed` and change nothing |
 | `moving_quote_retry_delivery` | "Retry delivery" on a `failed` row (GET link) | `manage_options` + nonce `moving_quote_retry_delivery_{id}` | `id` | Redirect: queued for delivery, never "sent" | 400, 403 |
 | `moving_quote_delete_lead` | "Delete" on a row, after a `confirm()` (GET link) | `manage_options` + nonce `moving_quote_delete_lead_{id}` | `id` | Redirect with a notice | 400, 403 |
-| `moving_quote_export_csv` | "Export CSV" on the Leads page (GET link) | `manage_options` + nonce `moving_quote_export_csv` | none | `text/csv; charset=utf-8`, `moving-leads-{Y-m-d}.csv`, UTF-8 BOM, 500-row batches | 403 |
+| `moving_quote_export_csv` | "Export CSV" on the Leads page (GET link) | `manage_options` + nonce `moving_quote_export_csv` | optional `status`, `s`, `move_from`, `move_to` (the Leads filter; invalid values are ignored) | `text/csv; charset=utf-8`, `moving-leads-{Y-m-d}.csv`, UTF-8 BOM, 500-row batches | 403 |
 
 ## Personal-data tools
 

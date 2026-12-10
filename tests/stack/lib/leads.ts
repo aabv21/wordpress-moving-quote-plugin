@@ -1,9 +1,9 @@
 import { sqlWp, table } from './stack.ts';
 
+// The date in Bogota, as the plugin and the status-page assertions read it. A UTC date runs a day
+// ahead from 19:00 Bogota time, which is when Dependabot's scheduled runs land.
 function moveDateIn30Days(): string {
-  const date = new Date();
-  date.setDate(date.getDate() + 30);
-  return date.toISOString().slice(0, 10);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(Date.now() + 30 * 86_400_000);
 }
 
 /**
