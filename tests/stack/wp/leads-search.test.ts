@@ -17,6 +17,9 @@ interface Seed {
 
 const PER_PAGE = 20;
 
+/** Both ways WordPress escapes `&` in a link, matched in one pass so nothing is decoded twice. */
+const AMPERSAND = /&(?:#038|amp);/g;
+
 function referenceFor(requestUuid: string): string {
   return `MQ-${requestUuid.replaceAll('-', '').slice(0, 8).toUpperCase()}`;
 }
@@ -140,7 +143,7 @@ describe('admin: leads search, sorting and the move-date filter', () => {
     expect(html).toContain('All <span class="count">(2)</span>');
     expect(html).toContain('New <span class="count">(2)</span>');
     expect(html).toContain('Won <span class="count">(0)</span>');
-    const won = /<a href="([^"]*status=won[^"]*)"/.exec(html)?.[1]?.replaceAll('&#038;', '&').replaceAll('&amp;', '&');
+    const won = /<a href="([^"]*status=won[^"]*)"/.exec(html)?.[1]?.replace(AMPERSAND, '&');
     expect(won).toContain(`s=${marker}`);
     expect(won).toContain('move_from=2027-02-01');
     expect(html).toContain('Clear filters');
@@ -171,11 +174,11 @@ describe('admin: leads search, sorting and the move-date filter', () => {
     const links = [...html.matchAll(/<ul class='subsubsub'>[\s\S]*?<\/ul>/g)][0]?.[0].match(/href=["']([^"']+)["']/g) ?? [];
     expect(links.length).toBeGreaterThan(1);
     for (const link of links) {
-      const href = /href=["']([^"']+)["']/.exec(link)![1]!.replaceAll('&#038;', '&').replaceAll('&amp;', '&');
+      const href = /href=["']([^"']+)["']/.exec(link)![1]!.replace(AMPERSAND, '&');
       const url = new URL(href, site('/'));
       expect(url.searchParams.get('s')).toBe(term);
     }
-    const newLink = new URL(/href=["']([^"']*status=new[^"']*)["']/.exec(html)![1]!.replaceAll('&#038;', '&').replaceAll('&amp;', '&'), site('/'));
+    const newLink = new URL(/href=["']([^"']*status=new[^"']*)["']/.exec(html)![1]!.replace(AMPERSAND, '&'), site('/'));
     const res = await fetch(newLink, { headers: { Cookie: cookies } });
     expect(referencesIn(await res.text(), all)).toEqual([ref(plus)]);
   });
@@ -188,7 +191,7 @@ describe('admin: leads search, sorting and the move-date filter', () => {
     expect(await rowsFor(`${base}&paged=2`)).toEqual([referenceFor(paged[PER_PAGE]!.uuid)]);
 
     const html = await get(base);
-    const next = /href=["']([^"']*paged=2[^"']*)["']/.exec(html)?.[1]?.replaceAll('&#038;', '&').replaceAll('&amp;', '&');
+    const next = /href=["']([^"']*paged=2[^"']*)["']/.exec(html)?.[1]?.replace(AMPERSAND, '&');
     expect(next).toContain(`s=${markerP}`);
     expect(next).toContain('move_from=2028-01-01');
     expect(next).toContain('orderby=move');
@@ -238,7 +241,7 @@ describe('admin: leads search, sorting and the move-date filter', () => {
   it('exports only the leads the filter lists, and puts the filter on the Export CSV link', async () => {
     const exportBody = async (query: string): Promise<{ href: string; body: string }> => {
       const html = await get(query);
-      const href = /<a href=["']([^"']*)["'][^>]*>Export CSV<\/a>/.exec(html)![1]!.replaceAll('&#038;', '&').replaceAll('&amp;', '&');
+      const href = /<a href=["']([^"']*)["'][^>]*>Export CSV<\/a>/.exec(html)![1]!.replace(AMPERSAND, '&');
       const res = await fetch(new URL(href, site('/')), { headers: { Cookie: cookies } });
       expect(res.status).toBe(200);
       return { href, body: await res.text() };
