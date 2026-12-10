@@ -43,7 +43,7 @@ Each handler checks `manage_options` first (403; a missing or non-numeric `id` i
 | `moving_quote_confirm_date` | "Confirm my moving date" on the customer status page (POST, public: `admin_post_nopriv_` too) | The signed token in the request (HMAC of the lead UUID, `hash_equals`); no nonce, since the visitor has no session | `lead`, `token` | Stamps `date_confirmed_at` once, then redirects to the status page with `confirmed=1` | A bad token, another lead's UUID or an erased lead redirect to the page without `confirmed` and change nothing |
 | `moving_quote_retry_delivery` | "Retry delivery" on a `failed` row (GET link) | `manage_options` + nonce `moving_quote_retry_delivery_{id}` | `id` | Redirect: queued for delivery, never "sent" | 400, 403 |
 | `moving_quote_delete_lead` | "Delete" on a row, after a `confirm()` (GET link) | `manage_options` + nonce `moving_quote_delete_lead_{id}` | `id` | Redirect with a notice | 400, 403 |
-| `moving_quote_export_csv` | "Export CSV" on the Leads page (GET link) | `manage_options` + nonce `moving_quote_export_csv` | none | `text/csv; charset=utf-8`, `moving-leads-{Y-m-d}.csv`, UTF-8 BOM, 500-row batches | 403 |
+| `moving_quote_export_csv` | "Export CSV" on the Leads page (GET link) | `manage_options` + nonce `moving_quote_export_csv` | optional `status`, `s`, `move_from`, `move_to` (the Leads filter; invalid values are ignored) | `text/csv; charset=utf-8`, `moving-leads-{Y-m-d}.csv`, UTF-8 BOM, 500-row batches | 403 |
 
 ## Personal-data tools
 
