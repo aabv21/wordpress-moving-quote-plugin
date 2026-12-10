@@ -87,3 +87,51 @@
   max-width: 100%;
   margin-bottom: 0.5rem;
 }
+
+.moving-quote-leads__filters {
+  /* Core floats the status views left; a flex form would squeeze in beside them. */
+  clear: both;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin: 0.5rem 0;
+}
+
+.moving-quote-leads__dates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Core floats the search box right and gives it a bottom margin tuned for a table nav. */
+.moving-quote-leads__filters .search-box {
+  float: none;
+  margin: 0;
+}
+
+/* A date's label stays beside its input when the row wraps. */
+.moving-quote-leads__date {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+
+/* Core's narrow-screen rules make the search box full width; stack the filters so neither overflows. */
+@media (max-width: 782px) {
+  .moving-quote-leads__filters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .moving-quote-leads__dates {
+    max-width: 100%;
+  }
+
+  .moving-quote-leads__date input[type="date"] {
+    min-width: 0;
+  }
+}

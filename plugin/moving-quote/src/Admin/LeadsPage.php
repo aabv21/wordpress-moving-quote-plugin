@@ -39,13 +39,12 @@ final class LeadsPage {
 		$table = new LeadsListTable();
 		$table->prepare_items();
 
-		$status     = LeadsListTable::current_status();
+		$filter     = LeadsListTable::current_filter();
 		$export_url = add_query_arg(
-			array_filter(
-				[
-					'action' => 'moving_quote_export_csv',
-					'status' => $status?->value,
-				]
+			urlencode_deep(
+				array_filter(
+					[ 'action' => 'moving_quote_export_csv' ] + $filter->query_args() + [ 'status' => $filter->status?->value ]
+				)
 			),
 			admin_url( 'admin-post.php' )
 		);
@@ -61,12 +60,62 @@ final class LeadsPage {
 			 * No wrapping <form method="get">: every row prints its own POST form, and HTML drops a
 			 * nested form's start tag, so the first row's status controls would fold into the wrapper
 			 * and never take effect. Cost: the "Current Page" box can't submit on Enter; every other
-			 * pagination control is a plain link.
+			 * pagination control is a plain link. The search and date filters get their own GET form
+			 * above the table, with no row forms inside it.
 			 */
 			?>
 			<?php $table->views(); ?>
+			<?php self::render_filters(); ?>
 			<?php $table->display(); ?>
 		</div>
+		<?php
+	}
+
+	/**
+	 * Move-date range and search in one GET form that keeps the status and the sort. Submitting
+	 * drops `paged`, so a new filter starts on page one. The search markup is core's `search_box()`
+	 * (same classes and ids), printed here because core hides it when the list is empty, and a date
+	 * range that matches nothing must not take the search with it.
+	 */
+	private static function render_filters(): void {
+		$filter   = LeadsListTable::current_filter();
+		$hidden   = array_merge(
+			[ 'page' => Menu::SLUG ],
+			null === $filter->status ? [] : [ 'status' => $filter->status->value ],
+			array_intersect_key(
+				$filter->query_args(),
+				[
+					'orderby' => 1,
+					'order'   => 1,
+				]
+			)
+		);
+		$input_id = 'moving-quote-lead-search-input';
+		?>
+		<form method="get" class="moving-quote-leads__filters">
+			<?php foreach ( $hidden as $name => $value ) : ?>
+				<input type="hidden" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( $value ); ?>" />
+			<?php endforeach; ?>
+			<div class="moving-quote-leads__dates">
+				<span class="moving-quote-leads__date">
+					<label for="moving-quote-move-from"><?php esc_html_e( 'Move date from', 'moving-quote' ); ?></label>
+					<input type="date" id="moving-quote-move-from" name="move_from" value="<?php echo esc_attr( $filter->date_from ?? '' ); ?>" />
+				</span>
+				<span class="moving-quote-leads__date">
+					<label for="moving-quote-move-to"><span class="screen-reader-text"><?php echo esc_html_x( 'Move date', 'leads filter: screen-reader prefix of the end date label', 'moving-quote' ); ?> </span><?php echo esc_html_x( 'to', 'leads filter: the end of the move-date range', 'moving-quote' ); ?></label>
+					<input type="date" id="moving-quote-move-to" name="move_to" value="<?php echo esc_attr( $filter->date_to ?? '' ); ?>" />
+				</span>
+				<button type="submit" class="button"><?php echo esc_html_x( 'Filter', 'button: apply the move-date range', 'moving-quote' ); ?></button>
+				<?php if ( $filter->is_filtered() ) : ?>
+					<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . Menu::SLUG ) ); ?>"><?php esc_html_e( 'Clear filters', 'moving-quote' ); ?></a>
+				<?php endif; ?>
+			</div>
+			<p class="search-box">
+				<label class="screen-reader-text" for="<?php echo esc_attr( $input_id ); ?>"><?php esc_html_e( 'Search leads', 'moving-quote' ); ?>:</label>
+				<input type="search" id="<?php echo esc_attr( $input_id ); ?>" name="s" value="<?php echo esc_attr( $filter->search ); ?>" />
+				<?php submit_button( __( 'Search leads', 'moving-quote' ), '', '', false, [ 'id' => 'search-submit' ] ); ?>
+			</p>
+		</form>
 		<?php
 	}
 
@@ -166,9 +215,7 @@ final class LeadsPage {
 		}
 		check_admin_referer( 'moving_quote_export_csv' );
 
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- the nonce above already covers this whole request.
-		$raw    = self::string_field( $_GET, 'status' );
-		$status = self::parse_status( $raw );
+		$filter = LeadsListTable::current_filter();
 		$tz     = new \DateTimeZone( \Chivabox\MovingQuote\Plugin::TIMEZONE );
 
 		nocache_headers();
@@ -180,7 +227,7 @@ final class LeadsPage {
 			exit;
 		}
 
-		CsvExporter::stream( $out, new LeadRepository(), $status, $tz );
+		CsvExporter::stream( $out, new LeadRepository(), $filter, $tz );
 
 		fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- streaming to php://output, not a filesystem path; WP_Filesystem has no equivalent.
 		exit;
@@ -202,14 +249,6 @@ final class LeadsPage {
 		return $id;
 	}
 
-	private static function parse_status( string $raw ): ?LeadStatus {
-		try {
-			return '' === $raw ? null : LeadStatus::from( $raw );
-		} catch ( \ValueError ) {
-			return null;
-		}
-	}
-
 	/**
 	 * Anything but a plain string reads as `''`.
 	 *
@@ -220,8 +259,31 @@ final class LeadsPage {
 		return is_string( $value ) ? sanitize_text_field( wp_unslash( $value ) ) : '';
 	}
 
+	/**
+	 * Back to the list the action came from, with its search, dates, status, sort and page: the
+	 * row forms post `_wp_http_referer`, and the delete link sends the browser's own referer. Only
+	 * an admin URL of the Leads page is followed; anything else gets the bare list.
+	 */
 	private static function redirect_to_list( string $notice ): void {
-		wp_safe_redirect( add_query_arg( self::NOTICE_ARG, $notice, admin_url( 'admin.php?page=' . Menu::SLUG ) ) );
+		$base    = admin_url( 'admin.php?page=' . Menu::SLUG );
+		$referer = wp_get_referer();
+		$target  = is_string( $referer ) ? self::leads_url( $referer, $base ) : $base;
+
+		wp_safe_redirect( add_query_arg( self::NOTICE_ARG, $notice, remove_query_arg( self::NOTICE_ARG, $target ) ) );
 		exit;
+	}
+
+	/** `$url` when it is the Leads admin page (same host, `admin.php`, `page=moving-quote`), else `$fallback`. */
+	private static function leads_url( string $url, string $fallback ): string {
+		$safe = wp_validate_redirect( $url, '' );
+		if ( '' === $safe ) {
+			return $fallback;
+		}
+
+		$parts = wp_parse_url( $safe );
+		$query = [];
+		parse_str( $parts['query'] ?? '', $query );
+
+		return str_ends_with( $parts['path'] ?? '', '/wp-admin/admin.php' ) && Menu::SLUG === ( $query['page'] ?? null ) ? $safe : $fallback;
 	}
 }
