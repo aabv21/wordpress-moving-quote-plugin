@@ -26,10 +26,15 @@ function stripBom(text: string): string {
   return 0xfeff === text.codePointAt(0) ? text.slice(1) : text;
 }
 
+/** One pass, so `&#038;amp;` stays `&amp;`. */
+function decodeAmpersands(text: string): string {
+  return text.replace(/&(?:#038|amp);/g, '&');
+}
+
 function scrapeHref(html: string, linkText: string): string {
   const linkPattern = /<a href=(["'])(.*?)\1[^>]*>([^<]*)<\/a>/g;
   for (const match of html.matchAll(linkPattern)) {
-    if (match[3]?.trim() === linkText) return match[2]!.replaceAll('&#038;', '&').replaceAll('&amp;', '&');
+    if (match[3]?.trim() === linkText) return decodeAmpersands(match[2]!);
   }
   throw new Error(`no link with text "${linkText}" found in the given HTML`);
 }
@@ -38,7 +43,7 @@ function scrapeHref(html: string, linkText: string): string {
 function scrapeDeleteHref(html: string, leadId: string): string {
   const linkPattern = /<a href=(["'])(.*?)\1[^>]*class="submitdelete[ "][^>]*>/g;
   for (const match of html.matchAll(linkPattern)) {
-    const href = match[2]!.replaceAll('&#038;', '&').replaceAll('&amp;', '&');
+    const href = decodeAmpersands(match[2]!);
     if (href.includes('action=moving_quote_delete_lead') && href.includes(`id=${leadId}`)) return href;
   }
   throw new Error(`no delete link found for lead id ${leadId}`);
@@ -374,7 +379,7 @@ echo 'ok';
   it('shows last_error as visible text in the Delivery column, not only in a title, and escapes it', async () => {
     const leadsTable = await table();
     const errorText = 'HTTP 500: <script>alert(1)</script>';
-    await sqlWp(`UPDATE ${leadsTable} SET last_error = '${errorText.replace("'", "''")}' WHERE request_uuid = '${plainLeadUuid}'`);
+    await sqlWp(`UPDATE ${leadsTable} SET last_error = '${errorText.replaceAll("'", "''")}' WHERE request_uuid = '${plainLeadUuid}'`);
 
     try {
       const page = await fetch(site(LEADS_PAGE), { headers: { Cookie: adminCookies } });
