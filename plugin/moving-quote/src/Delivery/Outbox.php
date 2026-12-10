@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Chivabox\MovingQuote\Delivery;
 
+use Chivabox\MovingQuote\Admin\Menu;
 use Chivabox\MovingQuote\Frontend\StatusShortcode;
 use Chivabox\MovingQuote\Leads\{LeadRecord, LeadRepository};
 use Chivabox\MovingQuote\Plugin;
@@ -17,8 +18,9 @@ use ValueError;
  * because `insert()` already set `next_attempt_at = now + LEASE_SECONDS`.
  *
  * NOTE: a runner stalled past its lease can be overtaken, and its late write can mask the second
- * runner's outcome, since `apply_sync()` checks only `sync_status`. Upgrade path: fence
- * `apply_sync()` on the lease value `claim()` issued.
+ * runner's outcome when both started from the same attempt count, since `apply_sync()` checks
+ * `sync_status` and `attempts`, not the lease. Upgrade path: fence `apply_sync()` on the lease
+ * value `claim()` issued.
  */
 final class Outbox {
 	public const LEASE_SECONDS = 120;
@@ -44,8 +46,43 @@ final class Outbox {
 			$update = SyncTransition::after_attempt( $lead->attempts, false, 'Internal error: ' . get_class( $e ), $now );
 		}
 
-		( new LeadRepository() )->apply_sync( $lead->id, $update );
+		$applied = ( new LeadRepository() )->apply_sync( $lead->id, $update );
+		if ( FailureAlert::should_send( $update, $applied ) ) {
+			self::alert_failed( $lead );
+		}
 		return $update;
+	}
+
+	/**
+	 * One plain-text email to the team email when a lead turns Failed, in the site language (cron
+	 * runs in it; WordPress can't see n8n's `team_locale`). A mail failure, even a throw from a
+	 * mail filter, never affects delivery or the rest of the batch; it is logged with no personal data.
+	 */
+	private static function alert_failed( LeadRecord $lead ): void {
+		$to = Options::team_email();
+		if ( '' === $to ) {
+			return;
+		}
+
+		try {
+			$message = FailureAlert::message(
+				$lead->reference(),
+				admin_url( 'admin.php?page=' . Menu::SLUG ),
+				wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ),
+				/* translators: 1: site name, 2: lead reference such as MQ-1A2B3C4D */
+				__( '[%1$s] Lead %2$s could not be delivered', 'moving-quote' ),
+				/* translators: %s: lead reference such as MQ-1A2B3C4D */
+				__( 'Lead %s could not be delivered to n8n after repeated attempts, so it is marked Failed.', 'moving-quote' ),
+				__( 'Find it in the Leads list (its delivery shows Failed) and use Retry delivery once the cause is fixed:', 'moving-quote' )
+			);
+			$sent = wp_mail( $to, $message['subject'], $message['body'] );
+		} catch ( Throwable ) {
+			$sent = false;
+		}
+
+		if ( ! $sent ) {
+			error_log( 'moving-quote: failed-delivery alert not sent for ' . $lead->reference() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- no dedicated logging service exists; the line carries only the reference.
+		}
 	}
 
 	/** Returns 0 without querying when delivery is off. */
@@ -87,5 +124,6 @@ final class Outbox {
 		$attempts = (int) $row['attempts'];
 		$update   = SyncTransition::after_attempt( $attempts, false, 'Internal error: ' . get_class( $e ), time() );
 		$repository->apply_sync( $id, $update );
+		// NOTE: no alert for a row too broken to parse (no LeadRecord to name); the stuck-delivery notice still counts it.
 	}
 }

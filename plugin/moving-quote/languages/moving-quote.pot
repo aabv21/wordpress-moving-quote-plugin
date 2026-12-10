@@ -8,7 +8,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-09T19:17:22+00:00\n"
+"POT-Creation-Date: 2026-12-10T03:13:30+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: moving-quote\n"
@@ -374,6 +374,39 @@ msgid "%d quote submission was rate-limited in the current 24-hour window."
 msgid_plural "%d quote submissions were rate-limited in the current 24-hour window."
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "Set and save the webhook URL, secret and team email first."
+msgstr ""
+
+msgid "n8n acknowledged the test request (HTTP 200). Nothing was recorded and no email was sent."
+msgstr ""
+
+#. translators: %s: the HTTP status and response excerpt, or the connection error
+#, php-format
+msgid "The test request failed: %s"
+msgstr ""
+
+msgid "Test the connection"
+msgstr ""
+
+msgid "Sends a signed, clearly marked test request to the saved webhook URL. n8n acknowledges it and records nothing: no sheet row and no email. Save your changes first."
+msgstr ""
+
+msgid "Send test lead"
+msgstr ""
+
+#. translators: 1: site name, 2: lead reference such as MQ-1A2B3C4D
+#, php-format
+msgid "[%1$s] Lead %2$s could not be delivered"
+msgstr ""
+
+#. translators: %s: lead reference such as MQ-1A2B3C4D
+#, php-format
+msgid "Lead %s could not be delivered to n8n after repeated attempts, so it is marked Failed."
+msgstr ""
+
+msgid "Find it in the Leads list (its delivery shows Failed) and use Retry delivery once the cause is fixed:"
+msgstr ""
 
 #. translators: 1: opening time, 2: closing time, both HH:MM
 #, php-format

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Chivabox\MovingQuote;
 
-use Chivabox\MovingQuote\Admin\{LeadsPage, Menu, PersonalData, SettingsPage, StuckDeliveryNotice};
+use Chivabox\MovingQuote\Admin\{LeadsPage, Menu, PersonalData, SettingsPage, StuckDeliveryNotice, TestLeadAction};
 use Chivabox\MovingQuote\Delivery\Outbox;
 use Chivabox\MovingQuote\Frontend\{ContactShortcode, ReferenceShortcode, RoutesShortcode, SeoHead, Shortcode, StartShortcode, StatusShortcode, ThanksShortcode};
 use Chivabox\MovingQuote\Install\Installer;
@@ -33,6 +33,7 @@ final class Plugin {
 		add_action( 'admin_menu', [ Menu::class, 'register' ] );
 		SettingsPage::register();
 		LeadsPage::register_hooks();
+		TestLeadAction::register();
 		StuckDeliveryNotice::register();
 		PersonalData::register();
 		Shortcode::register();

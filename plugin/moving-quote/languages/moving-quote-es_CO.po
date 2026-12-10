@@ -326,6 +326,39 @@ msgstr "El envío está activo"
 msgid "Delivery is off until the webhook URL, secret, and team email are set."
 msgstr "El envío está desactivado hasta que se configuren la URL del webhook, el secreto y el correo del equipo."
 
+msgid "Test the connection"
+msgstr "Probar la conexión"
+
+msgid "Sends a signed, clearly marked test request to the saved webhook URL. n8n acknowledges it and records nothing: no sheet row and no email. Save your changes first."
+msgstr "Envía una solicitud de prueba firmada y claramente marcada a la URL del webhook guardada. n8n la confirma y no registra nada: ni fila en la hoja ni correo. Guarde primero sus cambios."
+
+msgid "Send test lead"
+msgstr "Enviar solicitud de prueba"
+
+msgid "Set and save the webhook URL, secret and team email first."
+msgstr "Primero configure y guarde la URL del webhook, el secreto y el correo del equipo."
+
+msgid "n8n acknowledged the test request (HTTP 200). Nothing was recorded and no email was sent."
+msgstr "n8n confirmó la solicitud de prueba (HTTP 200). No se registró nada ni se envió ningún correo."
+
+#. translators: %s: the HTTP status and response excerpt, or the connection error
+#, php-format
+msgid "The test request failed: %s"
+msgstr "La solicitud de prueba falló: %s"
+
+#. translators: 1: site name, 2: lead reference such as MQ-1A2B3C4D
+#, php-format
+msgid "[%1$s] Lead %2$s could not be delivered"
+msgstr "[%1$s] No se pudo entregar la solicitud %2$s"
+
+#. translators: %s: lead reference such as MQ-1A2B3C4D
+#, php-format
+msgid "Lead %s could not be delivered to n8n after repeated attempts, so it is marked Failed."
+msgstr "La solicitud %s no se pudo entregar a n8n tras varios intentos, por lo que quedó como Fallida."
+
+msgid "Find it in the Leads list (its delivery shows Failed) and use Retry delivery once the cause is fixed:"
+msgstr "Búsquela en la lista de Solicitudes (su envío aparece como Fallida) y use Reintentar envío cuando se corrija la causa:"
+
 msgid "WhatsApp"
 msgstr "WhatsApp"
 
