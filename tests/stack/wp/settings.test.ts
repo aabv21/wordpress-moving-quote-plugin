@@ -40,8 +40,10 @@ function scrapeForm(html: string): { fields: [string, string][]; wpNonce: string
   return { fields, wpNonce, optionPage, httpReferer: decodeHtmlEntities(httpReferer) };
 }
 
+/** One pass, so `&#038;amp;` stays `&amp;`. */
+const ENTITIES: Record<string, string> = { '&#038;': '&', '&amp;': '&', '&quot;': '"', '&#039;': "'" };
 function decodeHtmlEntities(text: string): string {
-  return text.replaceAll('&#038;', '&').replaceAll('&amp;', '&').replaceAll('&quot;', '"').replaceAll('&#039;', "'");
+  return text.replace(/&(?:#038|amp|quot|#039);/g, (entity) => ENTITIES[entity] ?? entity);
 }
 
 async function submitSettingsForm(scraped: ReturnType<typeof scrapeForm>, cookies: string, overrides: Record<string, string> = {}): Promise<Response> {
