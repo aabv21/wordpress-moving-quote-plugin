@@ -43,12 +43,12 @@ final class Responses {
 	}
 
 	/**
-	 * The stub types get_json_params() as array, but a top-level JSON scalar decodes to that scalar.
+	 * A top-level JSON scalar decodes to that scalar, and a body that isn't JSON to null.
 	 *
 	 * @return array<string, mixed>
 	 */
 	public static function json_object( WP_REST_Request $request ): array {
-		$params = $request->get_json_params(); // @phpstan-ignore-next-line function.alreadyNarrowedType (see the note above: the stub is optimistic)
+		$params = $request->get_json_params();
 		return is_array( $params ) ? $params : [];
 	}
 
