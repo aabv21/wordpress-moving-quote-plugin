@@ -133,6 +133,9 @@ final class LeadController {
 		}
 	}
 
+	/**
+	 * @param int<100, 599> $status
+	 */
 	private static function saved( LeadRecord $record, int $status = 200 ): WP_REST_Response {
 		$estimate = new Estimate( $record->estimate_cop, $record->estimate_low_cop, $record->estimate_high_cop, $record->distance_km );
 
