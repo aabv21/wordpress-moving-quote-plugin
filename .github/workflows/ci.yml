@@ -151,15 +151,29 @@ jobs:
       - run: ./setup.sh
       - run: pnpm run setup
       - run: pnpm run test:stack:n8n
+      # Nothing above starts compose.queue.yaml, and Dependabot bumps its Redis image. The switch
+      # recreates n8n, so the suite waits the 15 s docs/architecture.md asks for after a restart.
+      - name: Queue mode
+        env:
+          COMPOSE_FILE: compose.yaml:compose.queue.yaml
+        run: |
+          docker compose up -d --wait --scale n8n-worker=2 n8n n8n-worker
+          sleep 15
+          pnpm exec vitest run --config vitest.stack.config.ts tests/stack/n8n/intake.test.ts
+          docker compose logs n8n-worker | grep -c 'Worker finished execution'
       - name: Logs on failure
         if: failure()
+        env:
+          COMPOSE_FILE: compose.yaml:compose.queue.yaml
         run: |
           docker compose logs n8n
+          docker compose logs n8n-worker
+          docker compose logs redis
           docker compose logs postgres
           docker compose logs wordpress
       - name: Tear down
         if: always()
-        run: docker compose down -v
+        run: docker compose -f compose.yaml -f compose.queue.yaml down -v
 
   stack:
     name: Stack

@@ -78,6 +78,21 @@ describe('CI', () => {
     expect(CODEQL).toMatch(/^ {10}languages: javascript-typescript, actions$/m);
   });
 
+  it('Stack (n8n) then runs the intake suite again on a queue-mode stack, and a worker must have run it', () => {
+    const n8n = jobBlock(CI, 'stack-n8n');
+    const queue = n8n.indexOf('      - name: Queue mode\n');
+    expect(queue).toBeGreaterThan(n8n.indexOf('run: pnpm run test:stack:n8n'));
+    const step = n8n.slice(queue, n8n.indexOf('      - name: Logs on failure'));
+    expect(step).toContain('COMPOSE_FILE: compose.yaml:compose.queue.yaml');
+    // Named services: a bare `up` would also start `cron`, which the stack suites keep stopped.
+    expect(step).toContain('docker compose up -d --wait --scale n8n-worker=2 n8n n8n-worker\n');
+    expect(step).toContain('pnpm exec vitest run --config vitest.stack.config.ts tests/stack/n8n/intake.test.ts\n');
+    expect(step).toContain("docker compose logs n8n-worker | grep -c 'Worker finished execution'\n");
+    // Redis and the workers go away with the rest.
+    expect(n8n).toContain('run: docker compose -f compose.yaml -f compose.queue.yaml down -v');
+    expect(jobBlock(CI, 'stack-wp')).not.toContain('compose.queue.yaml');
+  });
+
   it('test:stack:n8n scopes the stack config to tests/stack/n8n', () => {
     const scripts = (JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> }).scripts;
     expect(scripts['test:stack:n8n']).toBe('vitest run --config vitest.stack.config.ts tests/stack/n8n');
