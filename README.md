@@ -140,7 +140,7 @@ Automated suites, each with its own section in [`docs/testing.md`](docs/testing.
 - `pnpm run php composer check`: PHPCS, PHPStan level 9, and PHPUnit for every pure PHP class.
 - `pnpm run test:stack:wp`: WordPress on the real stack, covering install, settings, the REST API, the form, the Leads admin, delivery, and both languages.
 - `pnpm run test:stack:n8n`: the three workflows on the real stack, from a signed lead to the operator alert.
-- The queue-mode run: follow ["The queue-mode run"](docs/testing.md#the-queue-mode-run), then run `pnpm exec vitest run --config vitest.stack.config.ts tests/stack/n8n/intake.test.ts`.
+- The queue-mode run: follow ["The queue-mode run"](docs/testing.md#the-queue-mode-run), then run `pnpm exec vitest run --config vitest.stack.config.ts tests/stack/n8n/intake.test.ts`. CI's `Stack (n8n)` job runs it too.
 
 By hand, on the local stack. A stack test already covers each scenario's WordPress half; these confirm the whole path with a real Google account:
 
